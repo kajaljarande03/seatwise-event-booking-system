@@ -1,0 +1,24 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+build/
+dist/
+node_modules/
+
+# Database configuration
+/demo/src/main/resources/application.properties
+/demo/src/main/resources/application-*.properties
+
+# Environment files
+.env
+.env.*
+*.log
