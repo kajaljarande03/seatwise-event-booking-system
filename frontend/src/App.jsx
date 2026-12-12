@@ -46,7 +46,6 @@ function App() {
   const [seatsError, setSeatsError] = useState('')
 
   const [selectedSeat, setSelectedSeat] = useState(null)
-  const [paymentMethod, setPaymentMethod] = useState('')
   const [bookingMessage, setBookingMessage] = useState('')
   const [bookingLoading, setBookingLoading] = useState(false)
 
@@ -57,19 +56,56 @@ function App() {
   const [showRegister, setShowRegister] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showUserProfile, setShowUserProfile] = useState(false)
-
-  // User Dashboard will open only when selected from profile menu
-  const [showUserDashboard, setShowUserDashboard] = useState(false)
+  const [showDashboard, setShowDashboard] = useState(false)
 
   const [userName, setUserName] = useState(
     localStorage.getItem('userName') || ''
   )
+
+  const [profilePhoto, setProfilePhoto] = useState('')
 
   const isLoggedIn = Boolean(localStorage.getItem('token'))
 
   const userRole = isLoggedIn
     ? localStorage.getItem('userRole') || ''
     : ''
+
+  // Load Logged-in User Profile and Photo
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      setProfilePhoto('')
+      setUserName('')
+      return
+    }
+
+    fetch('http://localhost:8081/api/user/profile', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Unable to load user profile')
+        }
+
+        return response.json()
+      })
+      .then((data) => {
+        setUserName(data.fullName || '')
+        setProfilePhoto(data.profilePhoto || '')
+
+        if (data.fullName) {
+          localStorage.setItem('userName', data.fullName)
+        }
+      })
+      .catch((error) => {
+        console.error('PROFILE LOADING ERROR:', error)
+      })
+  }, [])
 
   const filteredEvents =
     selectedCategory === 'All'
@@ -107,6 +143,7 @@ function App() {
         if (!response.ok) {
           throw new Error('Unable to load events')
         }
+
         return response.json()
       })
       .then((data) => {
@@ -162,7 +199,6 @@ function App() {
 
     setSelectedEvent(event)
     setSelectedSeat(null)
-    setPaymentMethod('')
     setSeats([])
     setSeatsError('')
     setBookingMessage('')
@@ -185,11 +221,6 @@ function App() {
       return
     }
 
-    if (!paymentMethod) {
-      setBookingMessage('Please select a payment method.')
-      return
-    }
-
     const token = localStorage.getItem('token')
 
     if (!token) {
@@ -202,7 +233,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:8081/api/bookings/${selectedEvent.id}/${selectedSeat.id}?paymentMethod=${encodeURIComponent(paymentMethod)}`,
+        `http://localhost:8081/api/bookings/${selectedEvent.id}/${selectedSeat.id}`,
         {
           method: 'POST',
           headers: {
@@ -213,7 +244,6 @@ function App() {
       )
 
       const responseText = await response.text()
-
       let data = null
 
       if (responseText.trim()) {
@@ -234,44 +264,33 @@ function App() {
 
       const ticket = {
         ...(typeof data === 'object' && data !== null ? data : {}),
-
         id: data?.id ?? null,
-
         customerName:
           data?.customerName ||
           localStorage.getItem('userName') ||
           'Customer',
-
         bookingDate:
           data?.bookingDate || new Date().toISOString(),
-
         eventName: data?.eventName || selectedEvent.eventName,
         category: data?.category || selectedEvent.category,
         eventDate: data?.eventDate || selectedEvent.eventDate,
         eventTime: data?.eventTime || selectedEvent.eventTime,
         price: data?.price ?? selectedEvent.price,
-
         seatNumber: data?.seatNumber || selectedSeat.seatNumber,
         seatType: data?.seatType || selectedSeat.seatType,
-
         venueName:
           data?.venueName ||
           selectedEvent.venue?.venueName ||
           selectedEvent.location ||
           'Venue not available',
-
-        paymentMethod: data?.paymentMethod || paymentMethod,
         status: data?.status || 'CONFIRMED',
       }
 
       setBookingTicket(ticket)
-
       setSelectedEvent(null)
       setSelectedSeat(null)
-      setPaymentMethod('')
       setSeats([])
       setBookingMessage('')
-
     } catch (error) {
       console.error('BOOKING ERROR:', error)
       setBookingMessage(error.message || 'Booking failed.')
@@ -286,7 +305,6 @@ function App() {
 
     setSelectedEvent(null)
     setSelectedSeat(null)
-    setPaymentMethod('')
     setSeats([])
     setSeatsError('')
     setBookingMessage('')
@@ -306,19 +324,16 @@ function App() {
       const options = {
         margin: 10,
         filename: `SEATWISE_Ticket_${bookingTicket.id || 'Booking'}.pdf`,
-
         image: {
           type: 'jpeg',
           quality: 0.98,
         },
-
         html2canvas: {
           scale: 2,
           useCORS: true,
           backgroundColor: '#ffffff',
           logging: false,
         },
-
         jsPDF: {
           unit: 'mm',
           format: 'a4',
@@ -330,7 +345,6 @@ function App() {
         .set(options)
         .from(ticketElement)
         .save()
-
     } catch (error) {
       console.error('PDF DOWNLOAD ERROR:', error)
       alert('Unable to download ticket. Please try again.')
@@ -347,17 +361,38 @@ function App() {
     localStorage.removeItem('userRole')
 
     setUserName('')
+    setProfilePhoto('')
     setShowProfile(false)
     setShowUserProfile(false)
-    setShowUserDashboard(false)
+    setShowDashboard(false)
 
     window.location.reload()
   }
 
   // Profile Update Success
-  const handleProfileUpdated = (name) => {
-    setUserName(name)
-    localStorage.setItem('userName', name)
+  const handleProfileUpdated = (updatedProfile) => {
+    if (typeof updatedProfile === 'string') {
+      setUserName(updatedProfile)
+      localStorage.setItem('userName', updatedProfile)
+      return
+    }
+
+    if (updatedProfile) {
+      if (updatedProfile.fullName) {
+        setUserName(updatedProfile.fullName)
+        localStorage.setItem('userName', updatedProfile.fullName)
+      }
+
+      setProfilePhoto(updatedProfile.profilePhoto || '')
+    }
+  }
+
+  // Open Home Page
+  const handleGoHome = () => {
+    setShowDashboard(false)
+    setShowProfile(false)
+    setShowUserProfile(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -365,38 +400,43 @@ function App() {
 
       {/* Navbar */}
       <header className="navbar">
+
         <h2
-          onClick={() => setShowUserDashboard(false)}
           style={{ cursor: 'pointer' }}
+          onClick={handleGoHome}
         >
           SEATWISE
         </h2>
 
         <nav>
-          <a
-            href="#home"
-            onClick={() => setShowUserDashboard(false)}
-          >
-            Home
-          </a>
+          <a href="#home" onClick={handleGoHome}>Home</a>
 
           <a
             href="#events"
-            onClick={() => setShowUserDashboard(false)}
+            onClick={() => {
+              setShowDashboard(false)
+              setShowProfile(false)
+            }}
           >
             Events
           </a>
 
           <a
             href="#about"
-            onClick={() => setShowUserDashboard(false)}
+            onClick={() => {
+              setShowDashboard(false)
+              setShowProfile(false)
+            }}
           >
             About
           </a>
 
           <a
             href="#contact"
-            onClick={() => setShowUserDashboard(false)}
+            onClick={() => {
+              setShowDashboard(false)
+              setShowProfile(false)
+            }}
           >
             Contact
           </a>
@@ -404,29 +444,60 @@ function App() {
           {isLoggedIn && userRole === 'USER' && (
             <a
               href="#my-bookings"
-              onClick={() => setShowUserDashboard(false)}
+              onClick={() => {
+                setShowDashboard(false)
+                setShowProfile(false)
+              }}
             >
               My Bookings
             </a>
           )}
         </nav>
 
-        <div className="auth-buttons">
+        <div
+          className="auth-buttons"
+          style={{ position: 'relative' }}
+        >
           {isLoggedIn ? (
             <button
               className="profile-icon"
               onClick={() => setShowProfile(!showProfile)}
               title={userName || 'Profile'}
+              style={{
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                overflow: 'hidden',
+                borderRadius: '50%',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                cursor: 'pointer',
+              }}
             >
-              {userName
-                ? userName
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join('')
-                    .toUpperCase()
-                : 'U'}
+              {profilePhoto ? (
+                <img
+                  src={profilePhoto}
+                  alt="Profile"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    borderRadius: '50%',
+                    display: 'block',
+                  }}
+                />
+              ) : (
+                userName
+                  ? userName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join('')
+                      .toUpperCase()
+                  : 'U'
+              )}
             </button>
           ) : (
             <>
@@ -448,36 +519,68 @@ function App() {
 
           {/* Profile Dropdown */}
           {showProfile && isLoggedIn && (
-            <div className="profile-menu">
-              <h3>{userName}</h3>
-              <p>{localStorage.getItem('userEmail')}</p>
+            <div
+              className="profile-menu"
+              style={{
+                position: 'absolute',
+                top: '55px',
+                right: 0,
+                zIndex: 1000,
+                minWidth: '220px',
+                background: '#ffffff',
+                padding: '18px',
+                borderRadius: '12px',
+                boxShadow: '0 8px 25px rgba(0,0,0,0.18)',
+                color: '#111827',
+              }}
+            >
+              <h3 style={{ margin: '0 0 5px' }}>
+                {userName || 'User'}
+              </h3>
 
-              {userRole === 'USER' && (
-                <button
-                  onClick={() => {
-                    setShowProfile(false)
-                    setShowUserDashboard(true)
-                    window.scrollTo({
-                      top: 0,
-                      behavior: 'smooth',
-                    })
-                  }}
-                >
-                  Dashboard
-                </button>
-              )}
+              <p
+                style={{
+                  margin: '0 0 15px',
+                  fontSize: '13px',
+                  color: '#64748b',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {localStorage.getItem('userEmail')}
+              </p>
 
               <button
                 onClick={() => {
                   setShowProfile(false)
+                  setShowDashboard(false)
                   setShowUserProfile(true)
                 }}
+                style={styles.menuButton}
               >
-                View / Edit Profile
+                👤 Profile
               </button>
 
-              <button onClick={handleLogout}>
-                Logout
+              <button
+                onClick={() => {
+                  setShowProfile(false)
+                  setShowUserProfile(false)
+                  setShowDashboard(true)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                style={styles.menuButton}
+              >
+                📊 Dashboard
+              </button>
+
+              <button
+                onClick={handleLogout}
+                style={{
+                  ...styles.menuButton,
+                  background: '#fee2e2',
+                  color: '#b91c1c',
+                }}
+              >
+                🚪 Logout
               </button>
             </div>
           )}
@@ -498,7 +601,7 @@ function App() {
           onClose={() => setShowLogin(false)}
           onLoginSuccess={() => {
             setShowLogin(false)
-            setShowUserDashboard(false)
+            setShowDashboard(false)
             window.location.reload()
           }}
         />
@@ -515,26 +618,23 @@ function App() {
         />
       )}
 
-      {/* Admin Dashboard */}
-      {isLoggedIn && userRole === 'ADMIN' && <AdminDashboard />}
+      {/* Dashboard - Opens only from Profile Menu */}
+      {showDashboard && isLoggedIn ? (
+        <div id="dashboard">
 
-      {/* User Dashboard - opens only from KJ profile menu */}
-      {isLoggedIn && userRole === 'USER' && showUserDashboard && (
-        <div className="user-dashboard-view">
           <button
-            className="login-btn"
-            onClick={() => setShowUserDashboard(false)}
-            style={{ margin: '20px' }}
+            onClick={handleGoHome}
+            style={styles.backButton}
           >
             ← Back to Home
           </button>
 
-          <UserDashboard />
-        </div>
-      )}
+          {userRole === 'ADMIN' && <AdminDashboard />}
 
-      {/* Home Page Content */}
-      {!showUserDashboard && (
+          {userRole === 'USER' && <UserDashboard />}
+
+        </div>
+      ) : (
         <>
 
           {/* Hero Section */}
@@ -655,6 +755,217 @@ function App() {
             </div>
           )}
 
+          {/* Seat Selection Popup */}
+          {selectedEvent && (
+            <div
+              className="seat-modal-overlay"
+              onClick={handleCloseSeats}
+            >
+              <div
+                className="seat-modal"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="seat-modal-header">
+                  <div>
+                    <p className="section-tagline">RESERVE YOUR SPOT</p>
+                    <h2>Select Your Seat</h2>
+                    <h3>{selectedEvent.eventName}</h3>
+                  </div>
+
+                  <button
+                    className="seat-modal-close"
+                    onClick={handleCloseSeats}
+                    disabled={bookingLoading}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="seat-legend">
+                  <span>
+                    <i className="legend-box available"></i> Available
+                  </span>
+                  <span>
+                    <i className="legend-box selected"></i> Selected
+                  </span>
+                  <span>
+                    <i className="legend-box booked"></i> Booked
+                  </span>
+                </div>
+
+                <div className="screen-label">
+                  SCREEN THIS SIDE
+                </div>
+
+                {seatsLoading && <p>Loading event seats...</p>}
+
+                {seatsError && (
+                  <p className="error-message">{seatsError}</p>
+                )}
+
+                {!seatsLoading && !seatsError && seats.length === 0 && (
+                  <p>No seats found for this event.</p>
+                )}
+
+                {!seatsLoading && !seatsError && seats.length > 0 && (
+                  <div className="seat-grid">
+                    {seats.map((seat) => (
+                      <button
+                        type="button"
+                        className={`seat-item ${
+                          seat.status === 'BOOKED'
+                            ? 'booked'
+                            : selectedSeat?.id === seat.id
+                              ? 'selected'
+                              : 'available'
+                        }`}
+                        key={seat.id}
+                        disabled={
+                          seat.status !== 'AVAILABLE' || bookingLoading
+                        }
+                        onClick={() => {
+                          setSelectedSeat(seat)
+                          setBookingMessage('')
+                        }}
+                      >
+                        {seat.seatNumber}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {selectedSeat && (
+                  <div className="selected-seat-info">
+                    <p>
+                      Selected Seat:{' '}
+                      <strong>{selectedSeat.seatNumber}</strong>
+                    </p>
+                    <p>Seat Type: {selectedSeat.seatType}</p>
+                  </div>
+                )}
+
+                <button
+                  className="book-btn modal-confirm-btn"
+                  onClick={handleConfirmBooking}
+                  disabled={!selectedSeat || bookingLoading}
+                >
+                  {bookingLoading ? 'Booking...' : 'Confirm Booking'}
+                </button>
+
+                {bookingMessage && (
+                  <p className="booking-message">
+                    {bookingMessage}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Booking Success Ticket Popup */}
+          {bookingTicket && (
+            <div className="ticket-overlay">
+              <div className="ticket-card">
+
+                <button
+                  className="ticket-close"
+                  onClick={() => setBookingTicket(null)}
+                  disabled={ticketDownloading}
+                >
+                  ✕
+                </button>
+
+                <div className="ticket-success">
+                  <span>✓</span>
+                  <h2>Booking Successful!</h2>
+                  <p>Your event ticket is ready.</p>
+                </div>
+
+                <div className="ticket-brand">
+                  <h2>SEATWISE</h2>
+                  <p>YOUR EVENT TICKET</p>
+                </div>
+
+                <div className="ticket-event">
+                  <p>EVENT NAME</p>
+                  <h2>{bookingTicket.eventName || 'Event'}</h2>
+                  <span>
+                    {bookingTicket.category || 'Event Category'}
+                  </span>
+                </div>
+
+                <div className="ticket-divider"></div>
+
+                <div className="ticket-details">
+
+                  <div>
+                    <p>CUSTOMER NAME</p>
+                    <h3>{bookingTicket.customerName || 'Customer'}</h3>
+                  </div>
+
+                  <div>
+                    <p>BOOKING ID</p>
+                    <h3>#{bookingTicket.id ?? 'N/A'}</h3>
+                  </div>
+
+                  <div>
+                    <p>BOOKING DATE & TIME</p>
+                    <h3>{formatBookingDate(bookingTicket.bookingDate)}</h3>
+                  </div>
+
+                  <div>
+                    <p>SEAT NUMBER</p>
+                    <h3>{bookingTicket.seatNumber || 'N/A'}</h3>
+                  </div>
+
+                  <div>
+                    <p>EVENT DATE</p>
+                    <h3>{bookingTicket.eventDate || 'N/A'}</h3>
+                  </div>
+
+                  <div>
+                    <p>EVENT TIME</p>
+                    <h3>{bookingTicket.eventTime || 'N/A'}</h3>
+                  </div>
+
+                  <div>
+                    <p>SEAT TYPE</p>
+                    <h3>{bookingTicket.seatType || 'N/A'}</h3>
+                  </div>
+
+                  <div>
+                    <p>PRICE</p>
+                    <h3>₹{bookingTicket.price ?? 0}</h3>
+                  </div>
+
+                </div>
+
+                <div className="ticket-venue">
+                  <p>VENUE</p>
+                  <h3>{bookingTicket.venueName || 'N/A'}</h3>
+                </div>
+
+                <div className="ticket-status">
+                  <span>● {bookingTicket.status}</span>
+                </div>
+
+                <button
+                  className="ticket-download-btn"
+                  onClick={handleDownloadTicket}
+                  disabled={ticketDownloading}
+                >
+                  {ticketDownloading
+                    ? 'Generating PDF...'
+                    : 'Download Ticket PDF'}
+                </button>
+
+                <p className="ticket-footer">
+                  Thank you for booking with SEATWISE!
+                </p>
+
+              </div>
+            </div>
+          )}
+
           {/* About Section */}
           <section className="about-section" id="about">
             <h2>About SEATWISE</h2>
@@ -682,264 +993,36 @@ function App() {
         </>
       )}
 
-      {/* Seat Selection Popup */}
-      {selectedEvent && (
-        <div
-          className="seat-modal-overlay"
-          onClick={handleCloseSeats}
-        >
-          <div
-            className="seat-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="seat-modal-header">
-              <div>
-                <p className="section-tagline">RESERVE YOUR SPOT</p>
-                <h2>Select Your Seat</h2>
-                <h3>{selectedEvent.eventName}</h3>
-              </div>
-
-              <button
-                className="seat-modal-close"
-                onClick={handleCloseSeats}
-                disabled={bookingLoading}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="seat-legend">
-              <span>
-                <i className="legend-box available"></i> Available
-              </span>
-              <span>
-                <i className="legend-box selected"></i> Selected
-              </span>
-              <span>
-                <i className="legend-box booked"></i> Booked
-              </span>
-            </div>
-
-            <div className="screen-label">
-              SCREEN THIS SIDE
-            </div>
-
-            {seatsLoading && <p>Loading event seats...</p>}
-
-            {seatsError && (
-              <p className="error-message">{seatsError}</p>
-            )}
-
-            {!seatsLoading && !seatsError && seats.length === 0 && (
-              <p>No seats found for this event.</p>
-            )}
-
-            {!seatsLoading && !seatsError && seats.length > 0 && (
-              <div className="seat-grid">
-                {seats.map((seat) => (
-                  <button
-                    type="button"
-                    className={`seat-item ${
-                      seat.status === 'BOOKED'
-                        ? 'booked'
-                        : selectedSeat?.id === seat.id
-                          ? 'selected'
-                          : 'available'
-                    }`}
-                    key={seat.id}
-                    disabled={
-                      seat.status !== 'AVAILABLE' || bookingLoading
-                    }
-                    onClick={() => {
-                      setSelectedSeat(seat)
-                      setBookingMessage('')
-                    }}
-                  >
-                    {seat.seatNumber}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {selectedSeat && (
-              <div className="selected-seat-info">
-                <p>
-                  Selected Seat:{' '}
-                  <strong>{selectedSeat.seatNumber}</strong>
-                </p>
-                <p>Seat Type: {selectedSeat.seatType}</p>
-              </div>
-            )}
-
-            {selectedSeat && (
-              <div
-                className="payment-method-section"
-                style={{ margin: '18px 0', textAlign: 'left' }}
-              >
-                <label
-                  htmlFor="paymentMethod"
-                  style={{
-                    display: 'block',
-                    marginBottom: '8px',
-                    fontWeight: '700',
-                  }}
-                >
-                  Select Payment Method
-                </label>
-
-                <select
-                  id="paymentMethod"
-                  value={paymentMethod}
-                  onChange={(e) => {
-                    setPaymentMethod(e.target.value)
-                    setBookingMessage('')
-                  }}
-                  disabled={bookingLoading}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '15px',
-                  }}
-                >
-                  <option value="">Choose payment method</option>
-                  <option value="UPI">UPI</option>
-                  <option value="CARD">Card</option>
-                  <option value="CASH">Cash</option>
-                </select>
-              </div>
-            )}
-
-            <button
-              className="book-btn modal-confirm-btn"
-              onClick={handleConfirmBooking}
-              disabled={!selectedSeat || !paymentMethod || bookingLoading}
-            >
-              {bookingLoading ? 'Booking...' : 'Confirm Booking'}
-            </button>
-
-            {bookingMessage && (
-              <p className="booking-message">
-                {bookingMessage}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Booking Success Ticket Popup */}
-      {bookingTicket && (
-        <div className="ticket-overlay">
-          <div className="ticket-card">
-
-            <button
-              className="ticket-close"
-              onClick={() => setBookingTicket(null)}
-              disabled={ticketDownloading}
-            >
-              ✕
-            </button>
-
-            <div className="ticket-success">
-              <span>✓</span>
-              <h2>Booking Successful!</h2>
-              <p>Your event ticket is ready.</p>
-            </div>
-
-            <div className="ticket-brand">
-              <h2>SEATWISE</h2>
-              <p>YOUR EVENT TICKET</p>
-            </div>
-
-            <div className="ticket-event">
-              <p>EVENT NAME</p>
-              <h2>{bookingTicket.eventName || 'Event'}</h2>
-              <span>
-                {bookingTicket.category || 'Event Category'}
-              </span>
-            </div>
-
-            <div className="ticket-divider"></div>
-
-            <div className="ticket-details">
-
-              <div>
-                <p>CUSTOMER NAME</p>
-                <h3>{bookingTicket.customerName || 'Customer'}</h3>
-              </div>
-
-              <div>
-                <p>BOOKING ID</p>
-                <h3>#{bookingTicket.id ?? 'N/A'}</h3>
-              </div>
-
-              <div>
-                <p>BOOKING DATE & TIME</p>
-                <h3>{formatBookingDate(bookingTicket.bookingDate)}</h3>
-              </div>
-
-              <div>
-                <p>SEAT NUMBER</p>
-                <h3>{bookingTicket.seatNumber || 'N/A'}</h3>
-              </div>
-
-              <div>
-                <p>EVENT DATE</p>
-                <h3>{bookingTicket.eventDate || 'N/A'}</h3>
-              </div>
-
-              <div>
-                <p>EVENT TIME</p>
-                <h3>{bookingTicket.eventTime || 'N/A'}</h3>
-              </div>
-
-              <div>
-                <p>SEAT TYPE</p>
-                <h3>{bookingTicket.seatType || 'N/A'}</h3>
-              </div>
-
-              <div>
-                <p>PRICE</p>
-                <h3>₹{bookingTicket.price ?? 0}</h3>
-              </div>
-
-              <div>
-                <p>PAYMENT METHOD</p>
-                <h3>{bookingTicket.paymentMethod || 'N/A'}</h3>
-              </div>
-
-            </div>
-
-            <div className="ticket-venue">
-              <p>VENUE</p>
-              <h3>{bookingTicket.venueName || 'N/A'}</h3>
-            </div>
-
-            <div className="ticket-status">
-              <span>● {bookingTicket.status}</span>
-            </div>
-
-            <button
-              className="ticket-download-btn"
-              onClick={handleDownloadTicket}
-              disabled={ticketDownloading}
-            >
-              {ticketDownloading
-                ? 'Generating PDF...'
-                : 'Download Ticket PDF'}
-            </button>
-
-            <p className="ticket-footer">
-              Thank you for booking with SEATWISE!
-            </p>
-
-          </div>
-        </div>
-      )}
-
     </div>
   )
+}
+
+const styles = {
+  menuButton: {
+    display: 'block',
+    width: '100%',
+    padding: '11px 12px',
+    marginTop: '8px',
+    border: 'none',
+    borderRadius: '7px',
+    background: '#eff6ff',
+    color: '#1e40af',
+    textAlign: 'left',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+  },
+
+  backButton: {
+    margin: '20px',
+    padding: '10px 20px',
+    background: '#1d4ed8',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    fontWeight: 'bold',
+  },
 }
 
 export default App

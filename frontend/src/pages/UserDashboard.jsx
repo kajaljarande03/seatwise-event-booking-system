@@ -5,6 +5,7 @@ function UserDashboard() {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [cancellingId, setCancellingId] = useState(null)
 
   useEffect(() => {
     fetchBookings()
@@ -33,16 +34,15 @@ function UserDashboard() {
       }
 
       const data = await response.json()
-      setBookings(data)
+      setBookings(Array.isArray(data) ? data : [])
       setError('')
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Something went wrong.')
     } finally {
       setLoading(false)
     }
   }
 
-  // Cancel Booking
   const cancelBooking = async (bookingId) => {
     const confirmCancel = window.confirm(
       'Are you sure you want to cancel this booking?'
@@ -51,7 +51,13 @@ function UserDashboard() {
     if (!confirmCancel) return
 
     try {
+      setCancellingId(bookingId)
+
       const token = localStorage.getItem('token')
+
+      if (!token) {
+        throw new Error('Please login again.')
+      }
 
       const response = await fetch(
         `http://localhost:8081/api/bookings/${bookingId}/cancel`,
@@ -72,6 +78,8 @@ function UserDashboard() {
       await fetchBookings()
     } catch (err) {
       alert(err.message)
+    } finally {
+      setCancellingId(null)
     }
   }
 
@@ -83,34 +91,59 @@ function UserDashboard() {
     (booking) => booking.status === 'CANCELLED'
   )
 
-  // Total Spending - Confirmed bookings only
   const totalSpent = confirmedBookings.reduce(
     (total, booking) => total + (Number(booking.price) || 0),
     0
   )
 
   if (loading) {
-    return <div style={styles.message}>Loading bookings...</div>
+    return (
+      <div style={styles.message}>
+        Loading your dashboard...
+      </div>
+    )
   }
 
   return (
     <div style={styles.container}>
 
       <div style={styles.header}>
-        <h1 style={styles.heading}>My Dashboard</h1>
-        <p style={styles.subtitle}>
-          Welcome to your SEATWISE account
-        </p>
+        <div>
+          <h1 style={styles.heading}>My Dashboard</h1>
+          <p style={styles.subtitle}>
+            Welcome to your SEATWISE account
+          </p>
+        </div>
+
+        <button
+          style={styles.refreshButton}
+          onClick={fetchBookings}
+        >
+          ↻ Refresh
+        </button>
       </div>
 
-      {error && <p style={styles.error}>{error}</p>}
+      {error && (
+        <div style={styles.error}>
+          {error}
+          <button
+            onClick={fetchBookings}
+            style={styles.retryButton}
+          >
+            Try Again
+          </button>
+        </div>
+      )}
 
       {/* Dashboard Summary Cards */}
+
       <div style={styles.cards}>
 
         <div style={styles.card}>
           <p style={styles.cardLabel}>Total Bookings</p>
-          <h2 style={styles.cardNumber}>{bookings.length}</h2>
+          <h2 style={styles.cardNumber}>
+            {bookings.length}
+          </h2>
         </div>
 
         <div style={styles.card}>
@@ -140,6 +173,7 @@ function UserDashboard() {
 
       {bookings.length === 0 ? (
         <div style={styles.empty}>
+          <div style={styles.emptyIcon}>🎟️</div>
           <h3>No Bookings Found</h3>
           <p>You have not booked any events yet.</p>
         </div>
@@ -162,19 +196,26 @@ function UserDashboard() {
                     background:
                       booking.status === 'CONFIRMED'
                         ? '#dcfce7'
-                        : '#fee2e2',
+                        : booking.status === 'CANCELLED'
+                          ? '#fee2e2'
+                          : '#fef3c7',
                     color:
                       booking.status === 'CONFIRMED'
                         ? '#166534'
-                        : '#991b1b',
+                        : booking.status === 'CANCELLED'
+                          ? '#991b1b'
+                          : '#92400e',
                   }}
                 >
-                  {booking.status}
+                  {booking.status || 'PENDING'}
                 </span>
               </div>
 
               <div style={styles.details}>
-                <p><strong>Booking ID:</strong> #{booking.id}</p>
+
+                <p>
+                  <strong>Booking ID:</strong> #{booking.id}
+                </p>
 
                 <p>
                   <strong>Event Date:</strong>{' '}
@@ -202,14 +243,24 @@ function UserDashboard() {
                     ? `₹${booking.price}`
                     : 'N/A'}
                 </p>
+
               </div>
 
               {booking.status === 'CONFIRMED' && (
                 <button
                   onClick={() => cancelBooking(booking.id)}
-                  style={styles.cancelButton}
+                  disabled={cancellingId === booking.id}
+                  style={{
+                    ...styles.cancelButton,
+                    opacity: cancellingId === booking.id ? 0.6 : 1,
+                    cursor: cancellingId === booking.id
+                      ? 'not-allowed'
+                      : 'pointer',
+                  }}
                 >
-                  Cancel Booking
+                  {cancellingId === booking.id
+                    ? 'Cancelling...'
+                    : 'Cancel Booking'}
                 </button>
               )}
 
@@ -231,9 +282,15 @@ const styles = {
     backgroundColor: '#f1f5f9',
     fontFamily: 'Arial, sans-serif',
     color: '#111827',
+    boxSizing: 'border-box',
   },
 
   header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '15px',
     marginBottom: '30px',
   },
 
@@ -248,6 +305,17 @@ const styles = {
     fontSize: '16px',
     color: '#475569',
     fontWeight: '500',
+    margin: 0,
+  },
+
+  refreshButton: {
+    backgroundColor: '#1d4ed8',
+    color: '#ffffff',
+    border: 'none',
+    padding: '11px 18px',
+    borderRadius: '8px',
+    fontWeight: '700',
+    cursor: 'pointer',
   },
 
   cards: {
@@ -337,20 +405,37 @@ const styles = {
     borderRadius: '8px',
     fontSize: '14px',
     fontWeight: '700',
-    cursor: 'pointer',
     marginTop: '12px',
   },
 
   empty: {
     backgroundColor: '#ffffff',
-    padding: '30px',
+    padding: '35px',
     borderRadius: '12px',
     color: '#334155',
+    textAlign: 'center',
+  },
+
+  emptyIcon: {
+    fontSize: '40px',
+    marginBottom: '10px',
   },
 
   error: {
     color: '#b91c1c',
+    backgroundColor: '#fee2e2',
+    padding: '15px',
+    borderRadius: '8px',
+    marginBottom: '20px',
     fontWeight: '700',
+  },
+
+  retryButton: {
+    marginLeft: '12px',
+    padding: '7px 12px',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
   },
 
   message: {
@@ -363,6 +448,3 @@ const styles = {
 }
 
 export default UserDashboard
-
-
-

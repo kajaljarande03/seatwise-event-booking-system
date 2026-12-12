@@ -11,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/user")
@@ -46,7 +47,8 @@ public class UserController {
                 user.getFullName(),
                 user.getEmail(),
                 user.getPhoneNumber(),
-                user.getRole()
+                user.getRole(),
+                user.getProfilePhoto()
         );
 
         return ResponseEntity.ok(response);
@@ -70,7 +72,67 @@ public class UserController {
                 user.getFullName(),
                 user.getEmail(),
                 user.getPhoneNumber(),
-                user.getRole()
+                user.getRole(),
+                user.getProfilePhoto()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Upload or Change Profile Photo
+    @PutMapping("/profile/photo")
+    public ResponseEntity<?> updateProfilePhoto(
+            @RequestBody Map<String, String> request,
+            Authentication authentication) {
+
+        String profilePhoto = request.get("profilePhoto");
+
+        if (profilePhoto == null || profilePhoto.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Profile photo is required.");
+        }
+
+        if (!profilePhoto.startsWith("data:image/")) {
+            return ResponseEntity.badRequest()
+                    .body("Invalid image format.");
+        }
+
+        String email = authentication.getName();
+
+        User user = userService.updateProfilePhoto(
+                email,
+                profilePhoto
+        );
+
+        UserResponse response = new UserResponse(
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhoneNumber(),
+                user.getRole(),
+                user.getProfilePhoto()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Remove Profile Photo
+    @DeleteMapping("/profile/photo")
+    public ResponseEntity<?> removeProfilePhoto(
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        User user = userService.updateProfilePhoto(
+                email,
+                null
+        );
+
+        UserResponse response = new UserResponse(
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhoneNumber(),
+                user.getRole(),
+                user.getProfilePhoto()
         );
 
         return ResponseEntity.ok(response);
@@ -106,6 +168,3 @@ public class UserController {
         return ResponseEntity.ok(users);
     }
 }
-
-
-

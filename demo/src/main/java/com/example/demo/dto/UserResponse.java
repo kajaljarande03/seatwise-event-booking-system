@@ -10,6 +10,7 @@ public class UserResponse {
     private String email;
     private String phoneNumber;
     private Role role;
+    private String profilePhoto;
 
     // Constructor for User Profile
     public UserResponse(
@@ -22,6 +23,21 @@ public class UserResponse {
         this.email = email;
         this.phoneNumber = phoneNumber;
         this.role = role;
+    }
+
+    // Constructor for User Profile with Photo
+    public UserResponse(
+            String fullName,
+            String email,
+            String phoneNumber,
+            Role role,
+            String profilePhoto) {
+
+        this.fullName = fullName;
+        this.email = email;
+        this.phoneNumber = phoneNumber;
+        this.role = role;
+        this.profilePhoto = profilePhoto;
     }
 
     // Constructor for Registered Users List
@@ -58,5 +74,12 @@ public class UserResponse {
     public Role getRole() {
         return role;
     }
-}
 
+    public String getProfilePhoto() {
+        return profilePhoto;
+    }
+
+    public void setProfilePhoto(String profilePhoto) {
+        this.profilePhoto = profilePhoto;
+    }
+}

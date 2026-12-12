@@ -33,6 +33,7 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    // Register User
     public User registerUser(User user) {
 
         if (isEmailExists(user.getEmail())) {
@@ -45,6 +46,7 @@ public class UserService {
         return saveUser(user);
     }
 
+    // Login User
     public User loginUser(String email, String password) {
 
         User user = userRepository.findByEmail(email)
@@ -84,6 +86,18 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    // Update Profile Photo
+    public User updateProfilePhoto(
+            String email,
+            String profilePhoto) {
+
+        User user = getUserProfile(email);
+
+        user.setProfilePhoto(profilePhoto);
+
+        return userRepository.save(user);
+    }
+
     // Get Total Registered Users
     public long getTotalUsers() {
         return userRepository.count();
@@ -104,5 +118,3 @@ public class UserService {
                 .toList();
     }
 }
-
-
