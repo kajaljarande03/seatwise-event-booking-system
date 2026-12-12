@@ -46,6 +46,32 @@
 
 The main objective of SEATWISE is to provide a user-friendly digital platform where users can discover events, select seats, book tickets, and manage their reservations, while administrators can efficiently manage events and bookings.
 
+## 📸 Application Screenshots
+
+### Home Page
+![Home Page](screenshots/home_page.png)
+
+### Login Page
+![Login Page](screenshots/login.png)
+
+### Registration Page
+![Registration Page](screenshots/register.png)
+
+### Events
+![Events](screenshots/all-events.png)
+
+### Seat Selection
+![Seat Selection](screenshots/seatselection.png)
+
+### User Dashboard
+![User Dashboard](screenshots/dashboard.png)
+
+### Admin Dashboard
+![Admin Dashboard](screenshots/admindashboard.png)
+
+### Booking Ticket
+![Booking Ticket](screenshots/eventticket.png)
+
 ## 👩‍💻 Developer
 
 **Kajal Jarande**
